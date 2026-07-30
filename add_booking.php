@@ -1,111 +1,236 @@
+<?php 
+session_start();
+include 'connection.php';
+
+// Process form submission
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $fname = $conn->real_escape_string(trim($_POST['fname']));
+    $lname = $conn->real_escape_string(trim($_POST['lname']));
+    $tel = $conn->real_escape_string(trim($_POST['tel']));
+    $room_id = intval($_POST['room_id']);
+    $checkin = $conn->real_escape_string($_POST['checkin']);
+    $checkout = $conn->real_escape_string($_POST['checkout']);
+    
+    // 1. ตรวจสอบว่าวันออกต้องมากกว่าวันเข้าพัก
+    if (strtotime($checkout) <= strtotime($checkin)) {
+        echo "<script>alert('วันที่ออกจากห้องพักต้องมาหลังวันที่เข้าพัก');</script>";
+    } else {
+        // 2. ตรวจสอบการจองซ้ำ (Overbooking Check)
+        $check_sql = "SELECT * FROM booking 
+                      WHERE room_id = '$room_id' 
+                      AND (status IS NULL OR status != 'cancelled')
+                      AND (checkin < '$checkout' AND checkout > '$checkin')";
+        $check_result = $conn->query($check_sql);
+
+        if ($check_result && $check_result->num_rows > 0) {
+            echo "<script>alert('ห้องพักหมายเลข $room_id ถูกจองแล้วในช่วงเวลาดังกล่าว กรุณาเลือกช่วงเวลาหรือห้องพักอื่น');</script>";
+        } else {
+            $sql = "INSERT INTO booking (Fname, Lname, Tel, room_id, checkin, checkout, status) 
+                    VALUES ('$fname', '$lname', '$tel', '$room_id', '$checkin', '$checkout', 'confirmed')";
+            
+            if ($conn->query($sql) === TRUE) {
+                echo "<script>alert('บันทึกข้อมูลการจองห้องพักสำเร็จ'); window.location.href='index.php';</script>";
+            } else {
+                echo "<script>alert('เกิดข้อผิดพลาด: " . addslashes($conn->error) . "');</script>";
+            }
+        }
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>เพิ่มข้อมูลการจอง</title>
+    <title>เพิ่มข้อมูลการจองห้องพัก | Grand Hotel</title>
+    <!-- Google Fonts & Font Awesome & Bootstrap 5 -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
     <style>
         body {
-            font-family: 'Sarabun', sans-serif;
-            background-color: #f5f5f5;
+            font-family: 'Prompt', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
         }
-        .container {
-            background-color: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            margin-top: 20px;
+        
+        /* Sticky Luxury Navbar */
+        .navbar-custom {
+            background-color: #0f172a;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.15);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
         }
-        h2 {
-            color: #0056b3;
+        .brand-text {
+            font-weight: 700;
+            font-size: 1.15rem;
+            letter-spacing: 1.5px;
+            color: #ffffff;
+        }
+        .brand-logo {
+            height: 38px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .nav-link-custom {
+            color: #94a3b8;
+            font-weight: 500;
+            font-size: 0.92rem;
+            padding: 8px 16px !important;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+        .nav-link-custom:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .nav-link-custom.active {
+            color: #ffffff !important;
+            background: rgba(255, 255, 255, 0.1) !important;
+            font-weight: 600;
+        }
+
+        .form-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 32px;
+            margin-top: 30px;
+            margin-bottom: 40px;
+            max-width: 760px;
+            margin-left: auto;
+            margin-right: auto;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+        }
+        .form-label {
+            font-weight: 500;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+        .form-control, .form-select {
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
         }
     </style>
 </head>
 <body>
-    <?php 
-    include 'connection.php';
-    
-    // Process form submission
-    if ($_SERVER["REQUEST_METHOD"] == "POST") {
-        $fname = $_POST['fname'];
-        $lname = $_POST['lname'];
-        $tel = $_POST['tel'];
-        $room_id = $_POST['room_id'];
-        $checkin = $_POST['checkin'];
-        $checkout = $_POST['checkout'];
-        
-        $sql = "INSERT INTO booking (fname, lname, tel, room_id, checkin, checkout) 
-                VALUES ('$fname', '$lname', '$tel', '$room_id', '$checkin', '$checkout')";
-        
-        if ($conn->query($sql) === TRUE) {
-            echo "<script>alert('บันทึกข้อมูลสำเร็จ'); window.location.href='index.php';</script>";
-        } else {
-            echo "<script>alert('เกิดข้อผิดพลาด: " . $conn->error . "');</script>";
-        }
-    }
-    ?>
-    
-    <div class="container">
-        <div class="row mb-3">
-            <div class="col">
-                <h2 class="text-center my-4">เพิ่มข้อมูลการจองห้องพัก</h2>
-                <a href="index.php" class="btn btn-secondary mb-3">กลับหน้าหลัก</a>
+
+    <!-- Sticky Luxury Modern Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom py-2 border-bottom border-dark">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center me-4" href="index.php">
+                <img src="logo hotel.png" alt="Hotel Logo" class="brand-logo me-2">
+                <span class="brand-text">GRAND HOTEL</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto gap-1">
+                    <li class="nav-item">
+                        <a class="nav-link-custom" href="index.php"><i class="fa-solid fa-list-check me-2"></i> รายการการจอง</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom" href="rooms.php"><i class="fa-solid fa-bed me-2"></i> จัดการห้องพัก</a>
+                    </li>
+                </ul>
             </div>
         </div>
-        
-        <form method="post" action="">
-            <div class="row mb-3">
-                <div class="col-md-6">
-                    <label for="fname" class="form-label">ชื่อ</label>
-                    <input type="text" class="form-control" id="fname" name="fname" required>
+    </nav>
+
+    <div class="container">
+        <div class="form-card">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark"><i class="fa-solid fa-calendar-plus text-primary me-2"></i>เพิ่มข้อมูลการจองห้องพัก</h5>
+                    <p class="text-muted small mb-0">กรอกข้อมูลผู้เข้าพัก เลือกประเภทห้องพัก และกำหนดช่วงเวลาเข้าพัก</p>
                 </div>
-                <div class="col-md-6">
-                    <label for="lname" class="form-label">นามสกุล</label>
-                    <input type="text" class="form-control" id="lname" name="lname" required>
-                </div>
+                <a href="index.php" class="btn btn-outline-secondary btn-sm px-3"><i class="fa-solid fa-arrow-left me-1"></i> กลับหน้าหลัก</a>
             </div>
             
-            <div class="mb-3">
-                <label for="tel" class="form-label">หมายเลขโทรศัพท์</label>
-                <input type="text" class="form-control" id="tel" name="tel" required>
-            </div>
-            
-            <div class="mb-3">
-                <label for="room_id" class="form-label">รหัสห้องพัก</label>
-                <select class="form-select" id="room_id" name="room_id" required>
-                    <option value="">เลือกห้องพัก</option>
-                    <?php
-                    $sql = "SELECT * FROM detail_room ORDER BY room_id";
-                    $result = $conn->query($sql);
-                    
-                    if ($result->num_rows > 0) {
-                        while($row = $result->fetch_assoc()) {
-                            echo "<option value='" . $row["room_id"] . "'>" . $row["room_id"] . " - " . $row["room_type"] . " (" . number_format($row["room_price"], 2) . " บาท/คืน)</option>";
+            <form method="post" action="" id="bookingForm">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="fname" class="form-label"><i class="fa-solid fa-user text-muted me-1"></i> ชื่อผู้เข้าพัก</label>
+                        <input type="text" class="form-control" id="fname" name="fname" placeholder="กรอกชื่อ" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="lname" class="form-label"><i class="fa-solid fa-user text-muted me-1"></i> นามสกุล</label>
+                        <input type="text" class="form-control" id="lname" name="lname" placeholder="กรอกนามสกุล" required>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="tel" class="form-label"><i class="fa-solid fa-phone text-muted me-1"></i> หมายเลขโทรศัพท์</label>
+                    <input type="tel" class="form-control" id="tel" name="tel" placeholder="ตัวอย่าง 0812345678" required pattern="[0-9]{9,10}">
+                </div>
+                
+                <div class="mb-3">
+                    <label for="room_id" class="form-label"><i class="fa-solid fa-bed text-muted me-1"></i> เลือกห้องพัก</label>
+                    <select class="form-select" id="room_id" name="room_id" required>
+                        <option value="">-- กรุณาเลือกห้องพัก --</option>
+                        <?php
+                        $sql = "SELECT * FROM detail_room ORDER BY room_id";
+                        $result = $conn->query($sql);
+                        
+                        if ($result && $result->num_rows > 0) {
+                            while($row = $result->fetch_assoc()) {
+                                echo "<option value='" . $row["room_id"] . "'>ห้อง " . $row["room_id"] . " - " . htmlspecialchars($row["room_type"]) . " (" . number_format($row["room_price"], 0) . " บาท/คืน)</option>";
+                            }
                         }
-                    }
-                    ?>
-                </select>
-            </div>
-            
-            <div class="row mb-3">
-                <div class="col-md-6">
-                    <label for="checkin" class="form-label">วันที่เข้าพัก</label>
-                    <input type="date" class="form-control" id="checkin" name="checkin" required>
+                        ?>
+                    </select>
                 </div>
-                <div class="col-md-6">
-                    <label for="checkout" class="form-label">วันที่ออกจากห้องพัก</label>
-                    <input type="date" class="form-control" id="checkout" name="checkout" required>
+                
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label for="checkin" class="form-label"><i class="fa-regular fa-calendar-check text-success me-1"></i> วันที่เข้าพัก (Check-in)</label>
+                        <input type="date" class="form-control" id="checkin" name="checkin" required min="<?php echo date('Y-m-d'); ?>">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="checkout" class="form-label"><i class="fa-regular fa-calendar-minus text-danger me-1"></i> วันที่ออกจากห้องพัก (Check-out)</label>
+                        <input type="date" class="form-control" id="checkout" name="checkout" required>
+                    </div>
                 </div>
-            </div>
-            
-            <div class="text-center">
-                <button type="submit" class="btn btn-primary">บันทึกข้อมูล</button>
-                <button type="reset" class="btn btn-secondary">รีเซ็ต</button>
-            </div>
-        </form>
+                
+                <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                    <a href="index.php" class="btn btn-light border px-4">ยกเลิก</a>
+                    <button type="submit" class="btn btn-dark px-4"><i class="fa-solid fa-floppy-disk me-1"></i> บันทึกข้อมูลการจอง</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Automatic Date Constraints
+        const checkinInput = document.getElementById('checkin');
+        const checkoutInput = document.getElementById('checkout');
+
+        checkinInput.addEventListener('change', function() {
+            if (this.value) {
+                // Set min for checkout to the next day after checkin
+                const checkinDate = new Date(this.value);
+                checkinDate.setDate(checkinDate.getDate() + 1);
+                const nextDayStr = checkinDate.toISOString().split('T')[0];
+                checkoutInput.min = nextDayStr;
+                
+                if (checkoutInput.value && checkoutInput.value <= this.value) {
+                    checkoutInput.value = nextDayStr;
+                }
+            }
+        });
+    </script>
 </body>
 </html>
