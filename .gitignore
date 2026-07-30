@@ -1,0 +1,22 @@
+# Environment & Sensitive Configs
+.env
+.env.local
+.env.*.local
+*.log
+
+# Generated Zip Archives & Backups
+*.zip
+hotel_system.zip
+
+# Operating System & IDE / AI Tools Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+.claude
+
+# Server Temporary Files
+fiveserver.config.js
+temp/
+tmp/
